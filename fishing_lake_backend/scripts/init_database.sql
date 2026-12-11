@@ -22,6 +22,8 @@ CREATE TABLE lakes (
     lake_id BIGSERIAL PRIMARY KEY,
     owner_id BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     name VARCHAR(150) NOT NULL,
+    osm_type VARCHAR(10),
+    osm_id BIGINT,
     alternate_names VARCHAR(255),
     description TEXT,
     county VARCHAR(100),
@@ -98,6 +100,11 @@ CREATE TABLE viz_adatok (
 -- INDEXEK (TÉRBELEK ÉS KERESÉSI OPTIMALIZÁLÁS)
 -- ============================================================================
 CREATE INDEX idx_lakes_location ON lakes USING GIST (location);
+CREATE INDEX idx_lakes_normalized_name_id
+    ON lakes (lower(btrim(name)), lake_id DESC);
+CREATE UNIQUE INDEX idx_lakes_osm_identity
+    ON lakes (osm_type, osm_id)
+    WHERE osm_type IS NOT NULL AND osm_id IS NOT NULL;
 CREATE INDEX idx_lakes_boundary ON lakes USING GIST (boundary);
 CREATE INDEX idx_ertekelesek_lake_id ON ertekelesek(lake_id);
 CREATE INDEX idx_ertekelesek_user_id ON ertekelesek(user_id);

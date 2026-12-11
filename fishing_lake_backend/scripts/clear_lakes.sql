@@ -1,0 +1,6 @@
+BEGIN;
+
+DELETE FROM lakes;
+ALTER SEQUENCE lakes_lake_id_seq RESTART WITH 1;
+
+COMMIT;

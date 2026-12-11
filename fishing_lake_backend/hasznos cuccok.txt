@@ -1,4 +1,10 @@
 ﻿// szerver inditasa
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+//emulatorhoz
+.\gradlew.bat assembleDebug "-PbackendBaseUrl=http://10.0.2.2:8000/"
+
+//telefonhoz
+.\gradlew.bat assembleDebug "-PbackendBaseUrl=http://10.0.56.215:8000/"
 
 python -m app.scrapers.openstreetmap_scraper 

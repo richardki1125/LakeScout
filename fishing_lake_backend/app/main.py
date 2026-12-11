@@ -1,4 +1,6 @@
-from fastapi import FastAPI, HTTPException, status
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db.database import get_db_connection
@@ -34,26 +36,145 @@ def root():
 # ============================================================================
 
 @app.get("/api/lakes")
-def get_all_lakes():
+def get_all_lakes(
+    min_lat: Optional[float] = Query(default=None, ge=-90, le=90),
+    min_lon: Optional[float] = Query(default=None, ge=-180, le=180),
+    max_lat: Optional[float] = Query(default=None, ge=-90, le=90),
+    max_lon: Optional[float] = Query(default=None, ge=-180, le=180),
+):
+    bounds = (min_lat, min_lon, max_lat, max_lon)
+    has_any_bound = any(value is not None for value in bounds)
+    if has_any_bound and any(value is None for value in bounds):
+        raise HTTPException(status_code=422, detail="A térképi terület mind a négy koordinátája kötelező.")
+    if min_lat is not None and max_lat is not None and min_lat >= max_lat:
+        raise HTTPException(status_code=422, detail="Érvénytelen térképi terület.")
+    if min_lon is not None and max_lon is not None and min_lon == max_lon:
+        raise HTTPException(status_code=422, detail="Érvénytelen térképi terület.")
+
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            query = """
-            SELECT 
-                lake_id, name, description, county, nearest_settlement,
-                price_per_day, fish_types, contact_phone, rules, owner_id,
-                ST_Y(location::geometry) AS lat,
-                ST_X(location::geometry) AS lon
-            FROM lakes
-            ORDER BY lake_id DESC;
+            outer_predicate = ""
+            duplicate_predicate = ""
+            parameters = []
+            if has_any_bound:
+                # All four values are present after the partial-bounds check above.
+                assert min_lat is not None and min_lon is not None
+                assert max_lat is not None and max_lon is not None
+                if min_lon < max_lon:
+                    outer_predicate = """
+                    ST_Intersects(
+                        lake.location,
+                        ST_MakeEnvelope(%s, %s, %s, %s, 4326)::geography
+                    )
+                    """
+                    duplicate_predicate = """
+                    ST_Intersects(
+                        duplicate.location,
+                        ST_MakeEnvelope(%s, %s, %s, %s, 4326)::geography
+                    )
+                    """
+                    envelope_parameters = (min_lon, min_lat, max_lon, max_lat)
+                else:
+                    outer_predicate = """
+                    (
+                        ST_Intersects(
+                            lake.location,
+                            ST_MakeEnvelope(%s, %s, 180, %s, 4326)::geography
+                        )
+                        OR ST_Intersects(
+                            lake.location,
+                            ST_MakeEnvelope(-180, %s, %s, %s, 4326)::geography
+                        )
+                    )
+                    """
+                    duplicate_predicate = """
+                    (
+                        ST_Intersects(
+                            duplicate.location,
+                            ST_MakeEnvelope(%s, %s, 180, %s, 4326)::geography
+                        )
+                        OR ST_Intersects(
+                            duplicate.location,
+                            ST_MakeEnvelope(-180, %s, %s, %s, 4326)::geography
+                        )
+                    )
+                    """
+                    envelope_parameters = (min_lon, min_lat, max_lat, min_lat, max_lon, max_lat)
+                parameters.extend(envelope_parameters)
+
+            duplicate_viewport_filter = (
+                f"AND {duplicate_predicate}" if duplicate_predicate else ""
+            )
+            if duplicate_predicate:
+                parameters.extend(envelope_parameters)
+
+            query = f"""
+            SELECT
+                lake.lake_id, lake.name, lake.description, lake.county,
+                lake.nearest_settlement, lake.price_per_day, lake.fish_types,
+                lake.contact_phone, lake.rules, lake.owner_id,
+                ST_Y(lake.location::geometry) AS lat,
+                ST_X(lake.location::geometry) AS lon
+            FROM lakes AS lake
+            {"WHERE " + outer_predicate if outer_predicate else ""}
+            {"AND" if outer_predicate else "WHERE"} NOT EXISTS (
+                SELECT 1
+                FROM lakes AS duplicate
+                WHERE duplicate.lake_id > lake.lake_id
+                  AND lower(btrim(duplicate.name)) = lower(btrim(lake.name))
+                  AND ST_DWithin(duplicate.location, lake.location, 1000)
+                  {duplicate_viewport_filter}
+            )
+            ORDER BY lake.lake_id DESC;
             """
-            cursor.execute(query)
+            cursor.execute(query, parameters)
             lakes = cursor.fetchall()
             
             for lake in lakes:
                 if lake.get("price_per_day") is not None:
                     lake["price_per_day"] = float(lake["price_per_day"])
             return lakes
+    finally:
+        conn.close()
+
+
+@app.get("/api/lakes/search")
+def search_lakes(q: str = Query(min_length=2, max_length=100)):
+    search_term = q.strip()
+    if len(search_term) < 2:
+        raise HTTPException(status_code=422, detail="A kereséshez legalább két karakter szükséges.")
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    lake.lake_id, lake.name,
+                    ST_Y(lake.location::geometry) AS lat,
+                    ST_X(lake.location::geometry) AS lon
+                FROM lakes AS lake
+                WHERE lake.name ILIKE %s
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM lakes AS duplicate
+                    WHERE duplicate.lake_id > lake.lake_id
+                      AND lower(btrim(duplicate.name)) = lower(btrim(lake.name))
+                      AND ST_DWithin(duplicate.location, lake.location, 1000)
+                  )
+                ORDER BY
+                    CASE
+                        WHEN lower(btrim(lake.name)) = lower(btrim(%s)) THEN 0
+                        WHEN lower(btrim(lake.name)) LIKE lower(btrim(%s)) THEN 1
+                        ELSE 2
+                    END,
+                    lake.name
+                LIMIT 20;
+                """,
+                (f"%{search_term}%", search_term, f"{search_term}%"),
+            )
+            return cursor.fetchall()
     finally:
         conn.close()
 
