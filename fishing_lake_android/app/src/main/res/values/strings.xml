@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">LakeScout</string>
+    <string name="map_attribution">© OpenStreetMap contributors</string>
+</resources>
