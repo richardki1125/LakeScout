@@ -1,10 +1,66 @@
-﻿__pycache__/
-*.pyc
-.env
+﻿# ============================================================================
+# Python / FastAPI Backend
+# ============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
 venv/
 .venv/
-.vscode/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+
+# Környezeti változók és titkok (a sablon kivételével)
+.env
+.env.*
+!.env.example
+
+# ============================================================================
+# Android / Gradle / Kotlin
+# ============================================================================
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.navigation/
+local.properties
+*.apk
+*.ap_
+*.aab
+*.aar
+*.dex
+*.class
+*.hprof
+
+# Aláíró kulcsok (soha ne kerüljenek verziókezelésbe)
+*.jks
+*.keystore
+
+# ============================================================================
+# IDE és szerkesztők
+# ============================================================================
 .idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# ============================================================================
+# Naplók és operációs rendszer fájlok
+# ============================================================================
 *.log
+.DS_Store
 Thumbs.db
+ehthumbs.db
 desktop.ini
