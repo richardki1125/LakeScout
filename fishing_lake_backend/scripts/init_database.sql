@@ -11,7 +11,7 @@ CREATE TABLE users (
     username VARCHAR(50) UNIQUE NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) DEFAULT 'user' CHECK (role IN ('user', 'admin', 'moderator', 'owner')),
+    role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'owner', 'admin')),
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
@@ -36,7 +36,7 @@ CREATE TABLE lakes (
     contact_phone VARCHAR(50),
     rules TEXT,
     location GEOGRAPHY(Point, 4326) NOT NULL,
-    boundary GEOGRAPHY(Polygon, 4326),
+    boundary GEOGRAPHY(Geometry, 4326),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -104,6 +104,17 @@ CREATE TABLE water_reports (
     reported_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 10. Password reset verification codes (6-digit OTP, hashed)
+CREATE TABLE password_reset_codes (
+    reset_id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    code_hash VARCHAR(255) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts SMALLINT NOT NULL DEFAULT 0,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ============================================================================
 -- INDEXES (SPATIAL AND SEARCH OPTIMIZATION)
 -- ============================================================================
@@ -118,3 +129,6 @@ CREATE INDEX idx_reviews_lake_id ON reviews(lake_id);
 CREATE INDEX idx_reviews_user_id ON reviews(user_id);
 CREATE INDEX idx_photos_lake_id ON photos(lake_id);
 CREATE INDEX idx_water_reports_lake_id ON water_reports(lake_id);
+CREATE INDEX idx_password_reset_codes_user_active
+    ON password_reset_codes (user_id, created_at DESC)
+    WHERE used_at IS NULL;

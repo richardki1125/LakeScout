@@ -62,7 +62,7 @@ Allamvizsga/
     │   ├── build.gradle.kts         # Modul build beállítások és BACKEND_BASE_URL konfiguráció
     │   └── src/main/
     │       ├── AndroidManifest.xml  # Jogosultságok és Activity regisztrációk
-    │       ├── java/com/lakescout/app/  # Rétegzett Kotlin forráskód (data/, map/, ui/)
+    │       ├── java/com/lakescout/app/  # Single-Activity + SplashActivity, network/, ui/, utils/
     │       └── res/                 # XML layoutok, strings.xml, ikonok, erőforrások
     └── gradle/                      # Gradle Wrapper és verziókatalógus
 ```

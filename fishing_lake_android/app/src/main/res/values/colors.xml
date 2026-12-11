@@ -2,4 +2,35 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- LakeScout Brand Palette (derived from LakeScout icon) -->
+    <color name="brand_primary">#144B5E</color>
+    <color name="brand_primary_dark">#0D3544</color>
+    <color name="brand_primary_light">#1E6880</color>
+    <color name="brand_primary_container">#D7EDF4</color>
+    <color name="brand_on_primary_container">#0A2D3A</color>
+
+    <color name="brand_secondary">#2A9D8F</color>
+    <color name="brand_aqua">#3BA7C9</color>
+    <color name="brand_accent">#E76F51</color>
+    <color name="brand_accent_warm">#F4A261</color>
+    <color name="brand_accent_container">#FCE7DF</color>
+
+    <!-- Light Mode Surfaces & Typography -->
+    <color name="surface_canvas">#F2F7F9</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_subtle">#E7F1F5</color>
+    <color name="surface_pill">#F2FFFFFF</color>
+    <color name="surface_badge">#EBF5F8</color>
+
+    <color name="text_primary">#0F2630</color>
+    <color name="text_secondary">#4F6875</color>
+    <color name="text_hint">#7D96A3</color>
+
+    <color name="border_subtle">#D6E4EB</color>
+    <color name="divider_color">#E2EDF2</color>
+    <color name="drag_handle">#C5D5DD</color>
+    <color name="map_attribution_bg">#E8FFFFFF</color>
+    <color name="map_attribution_text">#263238</color>
+    <color name="error_red">#D32F2F</color>
 </resources>

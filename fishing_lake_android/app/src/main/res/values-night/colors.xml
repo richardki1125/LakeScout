@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark Mode Adapted Surfaces & Typography -->
+    <color name="brand_primary">#2A8AA8</color>
+    <color name="brand_primary_dark">#0D3544</color>
+    <color name="brand_primary_light">#3BA7C9</color>
+    <color name="brand_primary_container">#173C4B</color>
+    <color name="brand_on_primary_container">#D7EDF4</color>
+
+    <color name="brand_accent">#F08467</color>
+    <color name="brand_accent_container">#44241B</color>
+
+    <color name="surface_canvas">#0C1920</color>
+    <color name="surface_card">#13252E</color>
+    <color name="surface_subtle">#1A3340</color>
+    <color name="surface_pill">#EB13252E</color>
+    <color name="surface_badge">#1A3947</color>
+
+    <color name="text_primary">#ECF4F8</color>
+    <color name="text_secondary">#9FB8C4</color>
+    <color name="text_hint">#6D8A99</color>
+
+    <color name="border_subtle">#25404E</color>
+    <color name="divider_color">#1E3744</color>
+    <color name="drag_handle">#3C5B6B</color>
+    <color name="map_attribution_bg">#D913252E</color>
+    <color name="map_attribution_text">#D8E8F0</color>
+    <color name="error_red">#EF5350</color>
+</resources>

@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db.database import close_db_pool
-from app.routers import lakes, users
+from app.routers import admin, lakes, users
 
 
 @asynccontextmanager
@@ -15,8 +15,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Horgásztó Directory API",
-    description="FastAPI Backend PostgreSQL/PostGIS adatbázis-sémával",
-    version="1.0.0",
+    description="FastAPI Backend PostgreSQL/PostGIS adatbázis-sémával és 3-szintű RBAC jogosultságkezeléssel",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -30,6 +30,7 @@ app.add_middleware(
 
 app.include_router(lakes.router)
 app.include_router(users.router)
+app.include_router(admin.router)
 
 
 @app.get("/")

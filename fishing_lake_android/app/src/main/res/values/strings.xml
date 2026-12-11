@@ -1,22 +1,55 @@
 <resources>
     <string name="app_name">LakeScout</string>
+    <string name="app_tagline">Fedezd fel a környék legjobb horgászvizeit</string>
     <string name="map_attribution">© OpenStreetMap contributors</string>
 
     <string name="hint_email">E-mail cím</string>
     <string name="hint_password">Jelszó</string>
+    <string name="hint_confirm_password">Jelszó megerősítése</string>
     <string name="hint_full_name">Teljes név</string>
-    <string name="hint_search_lake">Tó vagy folyó keresése</string>
+    <string name="hint_search_lake">Tó vagy folyó keresése…</string>
+    <string name="helper_password_min_8">Legalább 8 karakter</string>
 
-    <string name="login_remember">Bejelentkezési adatok megőrzése</string>
+    <string name="login_subtitle">Üdv újra a parton! Jelentkezz be a folytatáshoz.</string>
+    <string name="login_card_title">Bejelentkezés</string>
+    <string name="login_remember">Adatok megőrzése</string>
+    <string name="login_forgot_password">Elfelejtett jelszó?</string>
     <string name="login_button">Bejelentkezés</string>
+    <string name="login_or_divider">vagy</string>
     <string name="login_guest_button">Folytatás vendégként</string>
-    <string name="login_go_to_register">Még nincs fiókom, regisztrálok</string>
+    <string name="login_no_account_prompt">Még nincs fiókod?</string>
+    <string name="login_go_to_register">Regisztrálok</string>
 
-    <string name="register_title">Regisztráció</string>
+    <string name="register_title">Fiók létrehozása</string>
+    <string name="register_subtitle">Csatlakozz a LakeScout horgászközösséghez!</string>
+    <string name="register_role_label">Fiók típusa</string>
+    <string name="role_user_short">Horgász</string>
+    <string name="role_owner_short">Tótulajdonos</string>
+    <string name="register_role_hint_user">Horgász: térkép böngészése, keresés és navigáció a tavakhoz.</string>
+    <string name="register_role_hint_owner">Tótulajdonos: új horgásztavak hozzáadása és a saját tavak szerkesztése.</string>
     <string name="register_submit_button">Fiók létrehozása</string>
+    <string name="register_has_account_prompt">Már van fiókod?</string>
+    <string name="register_go_to_login">Bejelentkezés</string>
+
+    <string name="reset_title">Elfelejtett jelszó</string>
+    <string name="reset_subtitle">Add meg a regisztrált e-mail címed, és küldünk egy 6 jegyű visszaállító kódot.</string>
+    <string name="reset_send_code">Kód küldése e-mailben</string>
+    <string name="reset_resend_code">Új kód küldése</string>
+    <string name="reset_already_have_code">Már megkaptam a 6 jegyű kódot</string>
+    <string name="reset_step_two_hint">Írd be az e-mailben kapott 6 jegyű kódot és az új jelszavadat:</string>
+    <string name="hint_reset_code">6 jegyű visszaállító kód</string>
+    <string name="hint_new_password">Új jelszó</string>
+    <string name="reset_confirm_button">Új jelszó mentése</string>
+    <string name="error_reset_code_invalid">A kódnak pontosan 6 számjegyből kell állnia.</string>
 
     <string name="error_fill_all_fields">Kérjük, töltsd ki az összes mezőt!</string>
     <string name="error_all_fields_required">Minden mező kitöltése kötelező!</string>
+    <string name="error_name_required">A név megadása kötelező (min. 2 karakter).</string>
+    <string name="error_email_required">Az e-mail cím megadása kötelező.</string>
+    <string name="error_invalid_email">Érvénytelen e-mail cím formátum.</string>
+    <string name="error_password_too_short">A jelszónak legalább 8 karakter hosszúnak kell lennie.</string>
+    <string name="error_confirm_password_required">Kérjük, erősítsd meg a jelszót.</string>
+    <string name="error_passwords_do_not_match">A két jelszó nem egyezik!</string>
     <string name="error_invalid_credentials">Hibás e-mail cím vagy jelszó!</string>
     <string name="error_network">Hálózati hiba: %1$s</string>
     <string name="error_server">Szerverhiba: %1$s</string>
@@ -29,4 +62,80 @@
     <string name="error_lakes_load_failed">A tavak betöltése sikertelen: %1$s</string>
     <string name="error_backend_unreachable">Nem sikerült elérni ezt a backend címet: %1$s\n%2$s</string>
     <string name="error_location_denied">Helymeghatározási engedély megtagadva.</string>
+    <string name="error_location_unavailable">GPS helyzet még nem érhető el.</string>
+
+    <string name="map_status_loading">Vízfelületek betöltése…</string>
+    <string name="map_status_empty">Nincs vízfelület ezen a területen</string>
+    <string name="map_status_count">%1$s vízfelület ezen a területen</string>
+    <string name="map_status_zoom_hint">%1$s vízfelület • Közelíts a részletekért</string>
+    <string name="search_no_results">Nincs találat erre a keresésre.</string>
+
+    <string name="cd_back">Vissza</string>
+    <string name="cd_search">Keresés</string>
+    <string name="cd_clear_search">Keresés törlése</string>
+    <string name="cd_account">Fiók</string>
+    <string name="cd_my_location">Saját helyzet</string>
+    <string name="cd_zoom_in">Nagyítás</string>
+    <string name="cd_zoom_out">Kicsinyítés</string>
+    <string name="cd_close_sheet">Bezárás</string>
+    <string name="cd_lake_photo">Horgásztó fényképe</string>
+
+    <string name="sheet_badge_water">Vízfelület</string>
+    <string name="sheet_badge_owned">Saját tavad</string>
+    <string name="sheet_navigate">Navigáció</string>
+    <string name="sheet_zoom_in">Ráközelítés</string>
+    <string name="sheet_edit_lake">Szerkesztés</string>
+    <string name="sheet_delete_lake">Törlés</string>
+    <string name="sheet_default_description">OpenStreetMap vízfelület • Részletes leírás még nincs megadva.</string>
+    <string name="sheet_distance_m">%1$d m-re tőled</string>
+    <string name="sheet_distance_km">%1$.1f km-re tőled</string>
+    <string name="sheet_price_per_day">%1$s RON / nap</string>
+    <string name="sheet_fish_types">Halak: %1$s</string>
+    <string name="sheet_contact_phone">Telefon: %1$s</string>
+    <string name="sheet_coordinates">%1$.4f, %2$.4f</string>
+
+    <string name="action_add_lake">Új tó</string>
+    <string name="action_cancel">Mégse</string>
+    <string name="action_save">Mentés</string>
+    <string name="action_delete">Törlés</string>
+
+    <string name="lake_editor_create_title">Új horgásztó hozzáadása</string>
+    <string name="lake_editor_edit_title">Horgásztó szerkesztése</string>
+    <string name="lake_editor_coords_hint">Pozíció a térkép közepén: %1$.5f, %2$.5f</string>
+    <string name="lake_editor_save">Mentés</string>
+    <string name="lake_field_name">Horgásztó neve *</string>
+    <string name="lake_field_county">Megye</string>
+    <string name="lake_field_settlement">Közeli település</string>
+    <string name="lake_field_price">Napijegy (RON)</string>
+    <string name="lake_field_phone">Telefonszám</string>
+    <string name="lake_field_fish_types">Halfajok (pl. ponty, amur, csuka)</string>
+    <string name="lake_field_photo_url">Kép URL (opcionális, https://…)</string>
+    <string name="lake_field_description">Leírás, szabályok, megközelítés</string>
+    <string name="lake_error_name_required">A horgásztó neve kötelező!</string>
+    <string name="lake_delete_confirm_title">Horgásztó törlése</string>
+    <string name="lake_delete_confirm_message">Biztosan törölni szeretnéd a(z) \"%1$s\" horgásztavat? Ez a művelet nem vonható vissza.</string>
+
+    <string name="profile_guest_name">Vendég felhasználó</string>
+    <string name="profile_guest_subtitle">Jelentkezz be a teljes funkciók eléréséhez</string>
+    <string name="profile_role_user">Horgász fiók</string>
+    <string name="profile_role_owner">Tótulajdonos</string>
+    <string name="profile_role_admin">Adminisztrátor</string>
+    <string name="profile_role_guest">Vendég mód</string>
+    <string name="profile_perm_guest">Jogosultságok: térkép böngészése, keresés és navigáció.</string>
+    <string name="profile_perm_user">Jogosultságok: térkép böngészése, keresés, navigáció és saját profil.</string>
+    <string name="profile_perm_owner">Jogosultságok: új horgásztó felvétele, saját tavak szerkesztése és törlése.</string>
+    <string name="profile_perm_admin">Jogosultságok: teljes hozzáférés — bármelyik tó és felhasználó kezelése.</string>
+    <string name="profile_logout">Kijelentkezés</string>
+    <string name="profile_sign_in">Bejelentkezés</string>
+
+    <string name="admin_manage_users">Felhasználók kezelése</string>
+    <string name="admin_users_subtitle">Szerepkörök (user / owner / admin) és fiókállapotok</string>
+    <string name="admin_change_role">Szerepkör</string>
+    <string name="admin_suspend">Felfüggesztés</string>
+    <string name="admin_activate">Aktiválás</string>
+    <string name="admin_status_active">Aktív</string>
+    <string name="admin_status_suspended">Felfüggesztve</string>
+    <string name="admin_user_meta">Állapot: %1$s • Saját tavak: %2$d</string>
+    <string name="admin_self_label">%1$s (Te)</string>
+    <string name="admin_role_dialog_title">%1$s szerepköre</string>
 </resources>

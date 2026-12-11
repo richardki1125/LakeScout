@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
+        android:name=".LakeScoutApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -16,24 +17,20 @@
         android:theme="@style/Theme.Fishing_lake_android"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
 
-        <!-- Bejelentkező képernyő (ez indul legelőször) -->
+        <!-- Induló Splash képernyő -->
         <activity
-            android:name=".ui.login.LoginActivity"
-            android:exported="true">
+            android:name=".SplashActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LakeScout.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- Fő térképes képernyő -->
+        <!-- Single-Activity host (LoginFragment, RegisterFragment, MapFragment) -->
         <activity
-            android:name=".ui.map.MainActivity"
-            android:exported="false" />
-
-        <!-- Regisztrációs képernyő -->
-        <activity
-            android:name=".ui.register.RegisterActivity"
+            android:name=".MainActivity"
             android:exported="false" />
 
     </application>

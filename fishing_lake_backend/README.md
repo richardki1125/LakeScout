@@ -113,12 +113,28 @@ Az `init_database.sql` engedélyezi a `postgis` bővítményt, és az alábbi eg
 
 ---
 
-## OpenStreetMap adatimport (Scraper)
+## OpenStreetMap adatimport és Wikipedia/Wikimedia gazdagítás
 
-Az `app/scrapers/openstreetmap_scraper.py` lekéri Románia közigazgatási határán belül a nevesített vízfelületeket (`natural=water`, `landuse=reservoir`, `leisure=fishing`, `waterway=river|stream`), több publikus Overpass szerverrel fallback jelleggel, majd idempotens módon frissíti vagy beszúrja őket a `lakes` táblába.
+### 1. OpenStreetMap adatimport és pontos PostGIS koordináta-számítás (Scraper)
+Az `app/scrapers/openstreetmap_scraper.py` letölti Románia hivatalos Geofabrik OpenStreetMap vízfelület- és vízfolyás-rétegeit (vagy `--source overpass` esetén az Overpass API-ról):
+- A tavak és víztározók pontos poligonjait a `lakes.boundary` (`GEOGRAPHY(Geometry, 4326)`) oszlopban tárolja.
+- A térképi pin koordinátáját PostGIS **`ST_MaximumInscribedCircle`** (*Pole of Inaccessibility*, `ST_PointOnSurface` fallbackkel) segítségével számolja ki, így még az L-alakú / ívelt tavaknál (pl. Gyilkos-tó / Lacul Roșu, Vidraru, Zetea) is garantáltan a kék vízfelület belsejébe kerül a pin.
+- A tavak belsején átvezetett virtuális patak-/folyószakaszokat (`waterway=stream|river`, pl. `Pârâul Roșu` a `Lacul Roșu` közepén) automatikusan kiszűri, és idempotensen megőrzi a meglévő leírásokat, fotókat és tulajdonosi adatokat.
 
 ```powershell
 python -m app.scrapers.openstreetmap_scraper
+```
+
+### 2. Leírások és fotók gyűjtése (Wikipedia + Wikimedia Commons API)
+Az `app/scrapers/wikipedia_enricher.py` teljesen legálisan, nyílt (Creative Commons) forrásból gazdagítja az adatbázist:
+- Egyedi vízfelület-nevek szerint csoportosít, megkeresi a román/magyar Wikipedia szócikket (geosearch + vízfelszín-szűrés + `langlinks` segítségével a magyar leírást preferálva), és elmenti a rövid összefoglalót a `lakes.description` oszlopba, a fotó URL-t pedig a `photos` táblába (a kézi/tulajdonosi módosításokat nem írja felül).
+
+```powershell
+# Top 100 kiemelt tó és folyó gazdagítása:
+python -m app.scrapers.wikipedia_enricher --limit 100
+
+# Konkrét tavak/folyók gazdagítása:
+python -m app.scrapers.wikipedia_enricher --names "Sfânta Ana" "Roșu" "Bicaz" "Zetea" "Olt"
 ```
 
 ---
@@ -149,17 +165,28 @@ python -m unittest discover -s tests -v
 | `GET` | `/` | Szerver állapot (`status: "online"`) és dokumentáció link |
 
 ### Horgásztavak és vízfelületek
-| Metódus | Útvonal | Paraméterek / Törzs | Leírás |
+| Metódus | Útvonal | Jogosultság | Leírás |
 | --- | --- | --- | --- |
-| `GET` | `/api/lakes` | Opcionális: `min_lat`, `min_lon`, `max_lat`, `max_lon` | Tavak lekérése; megadott térképi keret esetén csak a látható területet adja vissza (antimeridián támogatással és 1 km-en belüli azonos nevű rekordok deduplikálásával). |
-| `GET` | `/api/lakes/search` | Kötelező: `q` (2–100 karakter) | Név alapú keresés (pontos egyezés és prefix előnyben), legfeljebb 20 találat. |
-| `GET` | `/api/lakes/{lake_id}` | Path: `lake_id` | Egy adott tó részletes adatai (tulajdonos felhasználónevével, privát e-mail cím kiadása nélkül). |
-| `POST` | `/api/lakes` | JSON (`LakeCreate`) | Új horgásztó létrehozása (`201 Created`). |
-| `PUT` | `/api/lakes/{lake_id}` | Path: `lake_id`, JSON (`LakeUpdate`) | Meglévő tó adatainak részleges frissítése. |
-| `DELETE` | `/api/lakes/{lake_id}` | Path: `lake_id` | Horgásztó törlése. |
+| `GET` | `/api/lakes` | Nyilvános | Tavak lekérése opcionális `min_lat`, `min_lon`, `max_lat`, `max_lon` bounding box paraméterekkel. |
+| `GET` | `/api/lakes/map` | Nyilvános | Zoom-adaptív térképi lekérdezés szerveroldali PostGIS rácsklaszterezéssel (`cluster` és `lake` elemek + `total_count`). |
+| `GET` | `/api/lakes/search` | Nyilvános | Név alapú keresés (`q`, 2–100 karakter), legfeljebb 20 találat. |
+| `GET` | `/api/lakes/mine` | `owner`, `admin` | A bejelentkezett felhasználó saját tulajdonú tavainak listája. |
+| `GET` | `/api/lakes/{lake_id}` | Nyilvános | Egy adott tó részletes adatai (privát e-mail cím kiadása nélkül). |
+| `POST` | `/api/lakes` | `owner`, `admin` | Új horgásztó létrehozása (`owner` esetén automatikusan a saját `user_id` lesz a tulajdonos). |
+| `PUT` | `/api/lakes/{lake_id}` | `owner` (saját), `admin` (bármelyik) | Meglévő tó adatainak részleges frissítése. |
+| `DELETE` | `/api/lakes/{lake_id}` | `owner` (saját), `admin` (bármelyik) | Horgásztó törlése. |
 
-### Felhasználók
-| Metódus | Útvonal | Törzs | Leírás |
+### Felhasználók és Hitelesítés (JWT + PBKDF2 + Gmail SMTP)
+| Metódus | Útvonal | Jogosultság | Leírás |
 | --- | --- | --- | --- |
-| `POST` | `/api/users/register` | JSON (`UserRegister`: `username`, `email`, `password`, opcionális `role`) | Új felhasználó regisztrálása (`201 Created`). |
-| `POST` | `/api/users/login` | JSON (`UserLogin`: `email`, `password`) | Bejelentkezés e-mail cím és jelszó alapján. |
+| `POST` | `/api/users/register` | Nyilvános | Regisztráció (`user` vagy `owner` szerepkörrel, min. 8 karakteres jelszó, e-mail formátum ellenőrzés), PBKDF2 jelszó-hasheléssel és JWT tokennel. |
+| `POST` | `/api/users/login` | Nyilvános | Bejelentkezés e-mail + jelszó alapján, `Authorization: Bearer <token>` JWT kiadásával. |
+| `POST` | `/api/users/forgot-password` | Nyilvános | 6 jegyű visszaállító kód küldése e-mailben (Gmail SMTP; `.env` hiányában fejlesztői konzol-fallback). |
+| `POST` | `/api/users/reset-password` | Nyilvános | Új jelszó beállítása a 6 jegyű kód ellenőrzésével (15 perc lejárat, max. 5 próbálkozás). |
+| `GET` | `/api/users/me` | Bejelentkezett | Aktuális felhasználó profilja, szerepköre és jogosultságlistája. |
+
+### Adminisztráció
+| Metódus | Útvonal | Jogosultság | Leírás |
+| --- | --- | --- | --- |
+| `GET` | `/api/admin/users` | `admin` | Összes felhasználó listázása szerepkörrel, státusszal és saját tavak számával. |
+| `PATCH` | `/api/admin/users/{user_id}` | `admin` | Felhasználó szerepkörének (`user` / `owner` / `admin`) vagy `is_active` státuszának módosítása. |
