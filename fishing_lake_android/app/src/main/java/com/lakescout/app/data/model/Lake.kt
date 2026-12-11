@@ -1,4 +1,4 @@
-package com.example.fishing_lake_android
+package com.lakescout.app.data.model
 
 import com.google.gson.annotations.SerializedName
 

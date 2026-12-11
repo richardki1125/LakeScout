@@ -1,5 +1,8 @@
-package com.example.fishing_lake_android
+package com.lakescout.app.data.repository
 
+import com.lakescout.app.data.api.ApiService
+import com.lakescout.app.data.api.RetrofitClient
+import com.lakescout.app.data.model.Lake
 import retrofit2.Response
 
 class LakeRepository(

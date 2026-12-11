@@ -1,5 +1,10 @@
-package com.example.fishing_lake_android
+package com.lakescout.app.data.api
 
+import com.lakescout.app.data.model.Lake
+import com.lakescout.app.data.model.LoginRequest
+import com.lakescout.app.data.model.LoginResponse
+import com.lakescout.app.data.model.RegisterRequest
+import com.lakescout.app.data.model.RegisterResponse
 import org.json.JSONException
 import org.json.JSONObject
 import retrofit2.Response
@@ -7,38 +12,6 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
-
-// Kérések (Request)
-data class RegisterRequest(
-    val username: String,
-    val email: String,
-    val password: String
-)
-
-data class LoginRequest(
-    val email: String,
-    val password: String
-)
-
-data class RegisteredUser(
-    val user_id: Long,
-    val username: String,
-    val email: String,
-    val role: String
-)
-
-data class RegisterResponse(
-    val message: String,
-    val user: RegisteredUser
-)
-
-data class LoginResponse(
-    val message: String,
-    val user_id: Long,
-    val username: String,
-    val email: String,
-    val role: String
-)
 
 interface ApiService {
     @GET("api/lakes/search")
@@ -59,11 +32,14 @@ interface ApiService {
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 }
 
-fun Response<*>.errorMessage(fallback: String): String {
-    val errorBody = errorBody()?.string() ?: return fallback
+fun parseErrorDetail(errorBody: String?, fallback: String): String {
+    if (errorBody.isNullOrBlank()) return fallback
     return try {
         JSONObject(errorBody).optString("detail").ifBlank { fallback }
     } catch (_: JSONException) {
         fallback
     }
 }
+
+fun Response<*>.errorMessage(fallback: String): String =
+    parseErrorDetail(errorBody()?.string(), fallback)

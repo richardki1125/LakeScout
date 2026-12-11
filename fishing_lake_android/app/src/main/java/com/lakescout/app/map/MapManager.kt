@@ -1,6 +1,7 @@
-package com.example.fishing_lake_android
+package com.lakescout.app.map
 
 import android.content.Context
+import com.lakescout.app.data.model.Lake
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint

@@ -196,8 +196,7 @@ def save_lakes_to_db(lakes):
     );
     """
 
-    conn = get_db_connection()
-    try:
+    with get_db_connection() as conn:
         with conn:
             with conn.cursor() as cursor:
                 inserted_count = 0
@@ -233,8 +232,6 @@ def save_lakes_to_db(lakes):
             f"{updated_count} meglévő rekord frissítve."
         )
         return inserted_count + updated_count
-    finally:
-        conn.close()
 
 
 def run_osm_import():

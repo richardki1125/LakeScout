@@ -1,17 +1,31 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
 
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 val backendBaseUrl = providers.gradleProperty("backendBaseUrl")
-    .orElse("http://10.230.10.69:8000/")
+    .orElse(
+        providers.provider {
+            localProperties.getProperty("backendBaseUrl")?.takeIf { it.isNotBlank() }
+        }
+    )
+    .orElse("http://10.0.2.2:8000/")
     .get()
 
 android {
-    namespace = "com.example.fishing_lake_android"
+    namespace = "com.lakescout.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.fishing_lake_android"
+        applicationId = "com.lakescout.app"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
@@ -51,6 +65,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

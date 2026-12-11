@@ -1,4 +1,4 @@
-package com.example.fishing_lake_android
+package com.lakescout.app.ui.map
 
 import android.Manifest
 import android.content.Context
@@ -19,16 +19,21 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import com.lakescout.app.BuildConfig
+import com.lakescout.app.R
+import com.lakescout.app.data.model.Lake
+import com.lakescout.app.data.session.SessionManager
+import com.lakescout.app.map.MapManager
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
-import kotlin.coroutines.cancellation.CancellationException
 
 class MainActivity : AppCompatActivity() {
 
@@ -37,22 +42,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mapListener: MapListener
     private lateinit var lakeSearchInput: AutoCompleteTextView
     private lateinit var lakeSearchAdapter: ArrayAdapter<Lake>
-    private var lakeLoadJob: Job? = null
-    private var lakeSearchJob: Job? = null
-    private var hasCenteredOnLocation = false
+    private lateinit var viewModel: MainViewModel
+    private val sessionManager by lazy { SessionManager(this) }
 
-    private val LOCATION_PERMISSION_REQUEST_CODE = 1001
-    private val MIN_LAKE_ZOOM = 12.0
-    private val LAKE_LOAD_DEBOUNCE_MS = 250L
-    private val STATE_CENTER_LATITUDE = "map_center_latitude"
-    private val STATE_CENTER_LONGITUDE = "map_center_longitude"
-    private val STATE_ZOOM = "map_zoom"
-    private val STATE_HAS_CENTERED_ON_LOCATION = "has_centered_on_location"
+    private var hasCenteredOnLocation = false
+    private var suppressNextSearch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         MapManager.configure(this)
         setContentView(R.layout.activity_main)
+
+        viewModel = ViewModelProvider(this)[MainViewModel::class.java]
+        sessionManager.getCurrentSession()
 
         mapView = findViewById(R.id.map)
         val attribution = findViewById<TextView>(R.id.map_attribution)
@@ -76,15 +78,73 @@ class MainActivity : AppCompatActivity() {
         )
         hasCenteredOnLocation =
             savedInstanceState?.getBoolean(STATE_HAS_CENTERED_ON_LOCATION) ?: false
+        observeViewModel()
         setupMapListener()
         mapView.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             val sizeChanged =
                 right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
             if (sizeChanged && right > left && bottom > top) {
-                scheduleLakeLoad()
+                requestVisibleLakes()
             }
         }
         checkAndEnableLocation()
+    }
+
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.visibleLakes.collect { lakes ->
+                        mapManager.displayLakes(lakes)
+                    }
+                }
+                launch {
+                    viewModel.searchResults.collect { results ->
+                        lakeSearchAdapter.clear()
+                        lakeSearchAdapter.addAll(results)
+                        lakeSearchAdapter.notifyDataSetChanged()
+                        if (lakeSearchInput.hasFocus() && results.isNotEmpty()) {
+                            lakeSearchInput.showDropDown()
+                        } else {
+                            lakeSearchInput.dismissDropDown()
+                        }
+                    }
+                }
+                launch {
+                    viewModel.errors.collect { event ->
+                        when (event) {
+                            is MapErrorEvent.SearchFailed -> Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.error_search_failed, event.detail),
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            is MapErrorEvent.SearchUnreachable -> Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.error_search_unreachable, event.detail),
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            is MapErrorEvent.LakesLoadFailed -> Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.error_lakes_load_failed, event.detail),
+                                Toast.LENGTH_LONG
+                            ).show()
+
+                            is MapErrorEvent.BackendUnreachable -> Toast.makeText(
+                                this@MainActivity,
+                                getString(
+                                    R.string.error_backend_unreachable,
+                                    BuildConfig.BACKEND_BASE_URL,
+                                    event.detail
+                                ),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun setupLakeSearch() {
@@ -96,10 +156,15 @@ class MainActivity : AppCompatActivity() {
         lakeSearchInput.setAdapter(lakeSearchAdapter)
 
         lakeSearchInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) =
+                Unit
 
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                searchLakes(s?.toString().orEmpty())
+                if (suppressNextSearch || lakeSearchInput.isPerformingCompletion) {
+                    suppressNextSearch = false
+                    return
+                }
+                viewModel.searchLakes(s?.toString().orEmpty())
             }
 
             override fun afterTextChanged(s: Editable?) = Unit
@@ -107,9 +172,10 @@ class MainActivity : AppCompatActivity() {
 
         lakeSearchInput.setOnItemClickListener { _, _, position, _ ->
             val lake = lakeSearchAdapter.getItem(position) ?: return@setOnItemClickListener
+            suppressNextSearch = true
+            viewModel.clearSearchResults()
             lakeSearchInput.dismissDropDown()
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-                .hideSoftInputFromWindow(lakeSearchInput.windowToken, 0)
+            hideKeyboard()
             mapManager.displayLakes(listOf(lake))
             mapManager.centerOnLocation(GeoPoint(lake.lat, lake.lon), 15.0)
         }
@@ -117,8 +183,7 @@ class MainActivity : AppCompatActivity() {
         lakeSearchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 lakeSearchInput.dismissDropDown()
-                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .hideSoftInputFromWindow(lakeSearchInput.windowToken, 0)
+                hideKeyboard()
                 true
             } else {
                 false
@@ -126,96 +191,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun searchLakes(query: String) {
-        lakeSearchJob?.cancel()
-        if (query.trim().length < 2) {
-            lakeSearchAdapter.clear()
-            lakeSearchInput.dismissDropDown()
-            return
-        }
-
-        lakeSearchJob = lifecycleScope.launch {
-            delay(300)
-            try {
-                val response = LakeRepository().searchLakes(query.trim())
-                if (response.isSuccessful) {
-                    lakeSearchAdapter.clear()
-                    lakeSearchAdapter.addAll(response.body().orEmpty())
-                    lakeSearchAdapter.notifyDataSetChanged()
-                    if (lakeSearchInput.hasFocus() && lakeSearchAdapter.count > 0) {
-                        lakeSearchInput.showDropDown()
-                    } else {
-                        lakeSearchInput.dismissDropDown()
-                    }
-                } else {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "A keresés sikertelen: ${response.errorMessage("HTTP ${response.code()}")}",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                Toast.makeText(
-                    this@MainActivity,
-                    "Nem sikerült elérni a keresést: ${e.message}",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
+    private fun hideKeyboard() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(lakeSearchInput.windowToken, 0)
     }
 
     private fun setupMapListener() {
         mapListener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
-                scheduleLakeLoad()
+                requestVisibleLakes()
                 return true
             }
 
             override fun onZoom(event: ZoomEvent?): Boolean {
-                scheduleLakeLoad()
+                requestVisibleLakes()
                 return true
             }
         }
         mapView.addMapListener(mapListener)
     }
 
-    private fun scheduleLakeLoad() {
-        lakeLoadJob?.cancel()
-        lakeLoadJob = lifecycleScope.launch {
-            delay(LAKE_LOAD_DEBOUNCE_MS)
-            if (mapManager.zoomLevel() < MIN_LAKE_ZOOM) {
-                mapManager.displayLakes(emptyList())
-                return@launch
-            }
-
-            val bounds = mapManager.boundingBox()
-            try {
-                val response = LakeRepository().getLakes(
-                    minLatitude = bounds.latSouth,
-                    minLongitude = bounds.lonWest,
-                    maxLatitude = bounds.latNorth,
-                    maxLongitude = bounds.lonEast
-                )
-                if (response.isSuccessful) {
-                    val lakes = response.body().orEmpty()
-                    mapManager.displayLakes(lakes)
-                } else {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "A tavak betöltése sikertelen: ${response.errorMessage("HTTP ${response.code()}")}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                Toast.makeText(
-                    this@MainActivity,
-                    "Nem sikerült elérni ezt a backend címet: ${BuildConfig.BACKEND_BASE_URL}\n${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
+    private fun requestVisibleLakes() {
+        val bounds = mapManager.boundingBox()
+        viewModel.scheduleLakeLoad(
+            zoomLevel = mapManager.zoomLevel(),
+            minLatitude = bounds.latSouth,
+            minLongitude = bounds.lonWest,
+            maxLatitude = bounds.latNorth,
+            maxLongitude = bounds.lonEast
+        )
     }
 
     private fun checkAndEnableLocation() {
@@ -224,7 +228,6 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) {
-
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(
@@ -244,7 +247,7 @@ class MainActivity : AppCompatActivity() {
                 if (!hasCenteredOnLocation) {
                     hasCenteredOnLocation = true
                     mapManager.centerOnLocation(location, 16.0)
-                    scheduleLakeLoad()
+                    requestVisibleLakes()
                 }
             }
         }
@@ -260,7 +263,7 @@ class MainActivity : AppCompatActivity() {
             if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
                 enableLocation()
             } else {
-                Toast.makeText(this, "Helymeghatározási engedély megtagadva.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.error_location_denied, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -288,5 +291,13 @@ class MainActivity : AppCompatActivity() {
         if (::mapListener.isInitialized) mapView.removeMapListener(mapListener)
         if (::mapManager.isInitialized) mapManager.onDestroy()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val LOCATION_PERMISSION_REQUEST_CODE = 1001
+        const val STATE_CENTER_LATITUDE = "map_center_latitude"
+        const val STATE_CENTER_LONGITUDE = "map_center_longitude"
+        const val STATE_ZOOM = "map_zoom"
+        const val STATE_HAS_CENTERED_ON_LOCATION = "has_centered_on_location"
     }
 }

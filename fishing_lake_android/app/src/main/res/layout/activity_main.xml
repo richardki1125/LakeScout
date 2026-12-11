@@ -33,7 +33,7 @@
             android:layout_height="56dp"
             android:background="@android:color/transparent"
             android:completionThreshold="2"
-            android:hint="Tó vagy folyó keresése"
+            android:hint="@string/hint_search_lake"
             android:imeOptions="actionSearch"
             android:inputType="textCapWords"
             android:paddingStart="16dp"

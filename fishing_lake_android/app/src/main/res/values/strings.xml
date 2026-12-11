@@ -1,4 +1,32 @@
 <resources>
     <string name="app_name">LakeScout</string>
     <string name="map_attribution">© OpenStreetMap contributors</string>
+
+    <string name="hint_email">E-mail cím</string>
+    <string name="hint_password">Jelszó</string>
+    <string name="hint_full_name">Teljes név</string>
+    <string name="hint_search_lake">Tó vagy folyó keresése</string>
+
+    <string name="login_remember">Bejelentkezési adatok megőrzése</string>
+    <string name="login_button">Bejelentkezés</string>
+    <string name="login_guest_button">Folytatás vendégként</string>
+    <string name="login_go_to_register">Még nincs fiókom, regisztrálok</string>
+
+    <string name="register_title">Regisztráció</string>
+    <string name="register_submit_button">Fiók létrehozása</string>
+
+    <string name="error_fill_all_fields">Kérjük, töltsd ki az összes mezőt!</string>
+    <string name="error_all_fields_required">Minden mező kitöltése kötelező!</string>
+    <string name="error_invalid_credentials">Hibás e-mail cím vagy jelszó!</string>
+    <string name="error_network">Hálózati hiba: %1$s</string>
+    <string name="error_server">Szerverhiba: %1$s</string>
+    <string name="error_registration_failed">Hiba történt a regisztráció során!</string>
+    <string name="success_login">Sikeres bejelentkezés!</string>
+    <string name="success_registration">Sikeres regisztráció!</string>
+
+    <string name="error_search_failed">A keresés sikertelen: %1$s</string>
+    <string name="error_search_unreachable">Nem sikerült elérni a keresést: %1$s</string>
+    <string name="error_lakes_load_failed">A tavak betöltése sikertelen: %1$s</string>
+    <string name="error_backend_unreachable">Nem sikerült elérni ezt a backend címet: %1$s\n%2$s</string>
+    <string name="error_location_denied">Helymeghatározási engedély megtagadva.</string>
 </resources>

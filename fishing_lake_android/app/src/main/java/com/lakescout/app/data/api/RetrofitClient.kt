@@ -1,5 +1,6 @@
-package com.example.fishing_lake_android
+package com.lakescout.app.data.api
 
+import com.lakescout.app.BuildConfig
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 

@@ -6,10 +6,12 @@ A `fishing_lake_android` mappa tartalmazza a **LakeScout** natív Android mobila
 
 ## Technikai specifikációk
 
+- **Alkalmazás azonosító (`applicationId` / `namespace`):** `com.lakescout.app`
 - **Nyelv:** Kotlin (Java 11 target)
 - **Android SDK:** `minSdk = 24` (Android 7.0), `targetSdk = 34`, `compileSdk = 34`
 - **Build rendszer:** Gradle 9.3.1 (Kotlin DSL), Android Gradle Plugin 9.1.1, Version Catalog (`gradle/libs.versions.toml`)
-- **Hálózati réteg:** Retrofit `2.9.0` + Gson Converter + Kotlin Coroutines (`lifecycleScope`)
+- **Architektúra:** Rétegzett MVVM (`ViewModel` + `StateFlow` / `SharedFlow`, `Repository`, `SessionManager`)
+- **Hálózati réteg:** Retrofit `2.9.0` + Gson Converter + Kotlin Coroutines (`viewModelScope` / `lifecycleScope`)
 - **Térkép:** `osmdroid-android` `6.1.18` (OpenStreetMap raszter csempék)
 - **Biztonságos helyi tárolás:** `androidx.security:security-crypto` `1.1.0` (`EncryptedSharedPreferences`, AES-256)
 - **UI komponensek:** AndroidX AppCompat, Material Components, ConstraintLayout
@@ -18,46 +20,60 @@ A `fishing_lake_android` mappa tartalmazza a **LakeScout** natív Android mobila
 
 ## Forráskód felépítése
 
-A Kotlin osztályok a `app/src/main/java/com/example/fishing_lake_android/` mappában találhatók:
+A Kotlin forráskód a `app/src/main/java/com/lakescout/app/` csomag alatt rétegek szerint szervezett:
 
-| Fájl / Osztály | Szerep |
-| --- | --- |
-| `LoginActivity.kt` | Induló képernyő (`LAUNCHER`). E-mail + jelszó alapú belépés, opcionális titkosított adatmegőrzés, vendég mód, átirányítás a regisztrációra. |
-| `RegistrationActivity.kt` (`RegisterActivity`) | Regisztrációs képernyő név, e-mail és jelszó megadásával; sikeres regisztráció után a főképernyőre lép. |
-| `MainActivity.kt` | Fő térképes képernyő: helymeghatározási engedélykérés, térkép események kezelése, élő keresőmező, állapotmentés képernyőforgatáskor. |
-| `MapManager.kt` | Az `osmdroid` `MapView` beállítása, tile cache konfiguráció, GPS overlay (`MyLocationNewOverlay`), kamera mozgatás és marker diffing. |
-| `LakeRepository.kt` | Adatelérési réteg, amely a `RetrofitClient` segítségével hívja a tó-lekérdező és kereső végpontokat. |
-| `ApiService.kt` | Retrofit interfész (`/api/lakes`, `/api/lakes/search`, `/api/users/register`, `/api/users/login`), request/response DTO-k és hibaüzenet-feldolgozó extension (`Response.errorMessage`). |
-| `RetrofitClient.kt` | Singleton Retrofit példány a build-időben injektált `BuildConfig.BACKEND_BASE_URL` címmel. |
-| `Lake.kt` | A térképen megjelenített és a keresőlistában szereplő vízfelület adatmodellje (`lake_id`, `name`, `lat`, `lon`). |
+```text
+com.lakescout.app/
+├── data/
+│   ├── api/
+│   │   ├── ApiService.kt        # Retrofit végpontok és hibaüzenet-feldolgozás
+│   │   └── RetrofitClient.kt    # Singleton Retrofit kliens (BuildConfig.BACKEND_BASE_URL)
+│   ├── model/
+│   │   ├── AuthModels.kt        # Request/Response DTO-k és UserSession modell
+│   │   └── Lake.kt              # Vízfelület adatmodell
+│   ├── repository/
+│   │   ├── AuthRepository.kt    # Bejelentkezés és regisztráció adatelérési rétege
+│   │   └── LakeRepository.kt    # Tavak lekérdezése és keresése
+│   └── session/
+│       └── SessionManager.kt    # Titkosított session- és belépési adatkezelés (AES-256)
+├── map/
+│   └── MapManager.kt            # osmdroid MapView, tile cache, GPS overlay, marker diffing
+└── ui/
+    ├── login/
+    │   └── LoginActivity.kt     # Induló képernyő (bejelentkezés, mentett adatok, vendég mód)
+    ├── register/
+    │   └── RegisterActivity.kt  # Regisztrációs képernyő
+    └── map/
+        ├── MainActivity.kt      # Fő térképes képernyő és jogosultságkezelés
+        └── MainViewModel.kt     # Térkép/keresés állapotkezelés és debounce logika
+```
 
-### Layoutok (`app/src/main/res/layout/`)
-- `activity_login.xml` – Bejelentkezési képernyő
-- `activity_register.xml` – Regisztrációs képernyő
-- `activity_main.xml` – Teljes képernyős `MapView`, lebegő `MaterialCardView` keresővel (`AutoCompleteTextView`) és kötelező OSM attribúcióval
+### Erőforrások és grafikai elemek
+- `app/src/main/res/layout/` – `activity_login.xml`, `activity_register.xml`, `activity_main.xml`
+- `app/src/main/res/values/strings.xml` – Minden felhasználói felületi szöveg és hibaüzenet központosítva
+- `store-assets/` – Play Store / alkalmazás bemutató képek (`hatter1-playstore.png`, `icon1-playstore.png`)
 
 ---
 
 ## Funkcionális és működési részletek
 
-### 1. Felhasználói belépés és mentett adatok
-- A `LoginActivity` indításkor betölti a korábban elmentett adatokat, ha a *"Bejelentkezési adatok megőrzése"* opció be volt kapcsolva.
-- A mentett adatok tárolása **AndroidX Security Crypto** segítségével titkosítottan történik (`AES256_SIV` kulcs- és `AES256_GCM` értéktitkosítás). A jelölőnégyzet kikapcsolásakor a tárolt adatok azonnal törlődnek.
-- A *"Folytatás vendégként"* gombbal bejelentkezés nélkül is megnyitható a térkép.
+### 1. Felhasználói belépés, session és adatbiztonság
+- A `LoginActivity` és a `RegisterActivity` sikeres válasz után a `SessionManager` segítségével elmenti az aktív felhasználói munkamenetet (`userId`, `username`, `email`, `role`), vendég mód esetén pedig vendég sessiont rögzít.
+- A mentett adatok tárolása **AndroidX Security Crypto** segítségével titkosítottan történik (`AES256_SIV` kulcs- és `AES256_GCM` értéktitkosítás), sérült kulcs/fájl esetén biztonságos visszaállítással.
+- Az `AndroidManifest.xml`-ben `android:allowBackup="false"` van beállítva, továbbá a `backup_rules.xml` és `data_extraction_rules.xml` expliciten kizárja a `saved_login.xml` és `user_session.xml` fájlokat.
 
 ### 2. Térkép és dinamikus adatbetöltés
 - **GPS és indulás:** Engedély megadása után az első sikeres GPS pozícióra (`runOnFirstFix`) a térkép automatikusan ráközelít **16-os zoom szintre**, és elindítja a tavak betöltését.
 - **Zoom-küszöb:** A **12-es zoom szint alatt** a markerek rejtve maradnak a túlzsúfoltság és a felesleges terhelés elkerülése érdekében.
-- **Viewport (*bounding box*) lekérdezés:** Görgetés (`onScroll`) és nagyítás (`onZoom`) közben **250 ms debounce** után kéri le az alkalmazás az aktuálisan látható koordinátakeretben lévő tavakat (`GET /api/lakes?min_lat=...&min_lon=...&max_lat=...&max_lon=...`).
-- **Optimalizált marker-kezelés:** A `MapManager.displayLakes()` nem törli és rajzolja újra az összes markert minden mozgatásnál, hanem csak a kikerülőket távolítja el és az újakat/változottakat frissíti (*diffing*).
-- **Állapotmegőrzés forgatáskor:** A `MainActivity.onSaveInstanceState()` elmenti a kamera középpontját, a zoom szintet és az első GPS-központosítás állapotát, így képernyőforgatáskor a térkép nem ugrik el.
-- **Tile cache és hálózati teljesítmény:** A `MapManager.configure()` még a `MapView` létrehozása előtt beállítja a hardveres gyorsítást, a **4 párhuzamos csempe-letöltő szálat** és a kibővített memóriagyorsítótárat (64 csempe + 12 overshoot), csökkentve a szürke töltési felületeket.
-- **Térkép stílus és attribúció:** Standard OpenStreetMap csempéket használ (`https://tile.openstreetmap.org/`), a jobb alsó sarokban kattintható `© OpenStreetMap contributors` hivatkozással. A helynevek nyelve az OSM helyi adataitól függ.
+- **Viewport (*bounding box*) lekérdezés:** Görgetés (`onScroll`) és nagyítás (`onZoom`) közben a `MainViewModel` **250 ms debounce** után kéri le az aktuálisan látható koordinátakeretben lévő tavakat (`GET /api/lakes?min_lat=...&min_lon=...&max_lat=...&max_lon=...`).
+- **Optimalizált marker-kezelés:** A `MapManager.displayLakes()` csak a kikerülő markereket távolítja el és az újakat/változottakat frissíti (*diffing*).
+- **Állapotmegőrzés forgatáskor:** A `MainActivity.onSaveInstanceState()` elmenti a kamera középpontját, a zoom szintet és az első GPS-központosítás állapotát.
+- **Tile cache:** A `MapManager.configure()` a `MapView` létrehozása előtt beállítja a hardveres gyorsítást, a **4 párhuzamos csempe-letöltő szálat** és a kibővített memóriagyorsítótárat (64 csempe + 12 overshoot).
+- **Térkép stílus és attribúció:** Standard OpenStreetMap csempék (`https://tile.openstreetmap.org/`), jobb alsó sarokban kattintható `© OpenStreetMap contributors` hivatkozással.
 
 ### 3. Keresés
 - A keresőmező legalább **2 karakter** beírása után, **300 ms debounce** késleltetéssel küld kérést a `GET /api/lakes/search?q=...` végpontra.
-- Kereshető minden nevesített tó, víztározó, horgászhely, folyó és patak.
-- Találat kiválasztásakor a billentyűzet bezárul, a marker megjelenik, és a kamera **15-ös zoom szinttel** a kiválasztott vízfelületre ugrik.
+- Találat kiválasztásakor nem indul felesleges újrakeresés (`suppressNextSearch` / `isPerformingCompletion`), a billentyűzet bezárul, a marker megjelenik, és a kamera **15-ös zoom szinttel** a kiválasztott vízfelületre ugrik.
 
 ---
 
@@ -65,31 +81,34 @@ A Kotlin osztályok a `app/src/main/java/com/example/fishing_lake_android/` mapp
 
 - `android.permission.INTERNET` – kommunikáció a backenddel és OSM térképcsempék letöltése
 - `android.permission.ACCESS_NETWORK_STATE` – hálózati állapot ellenőrzése (`osmdroid`)
-- `android.permission.ACCESS_FINE_LOCATION` és `ACCESS_COARSE_LOCATION` – felhasználó helyzetének megjelenítése és kezdeti fókuszálás
+- `android.permission.ACCESS_FINE_LOCATION` és `android.permission.ACCESS_COARSE_LOCATION` – felhasználó helyzetének megjelenítése és kezdeti fókuszálás
 
 ---
 
-## Csatlakozás a helyi backendhez és buildelés
+## Csatlakozás a helyi backendhez, build és tesztek
 
-1. Indítsd el a PostgreSQL adatbázist és a FastAPI szervert a `fishing_lake_backend` mappából:
-   ```powershell
-   python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-   ```
+A backend URL feloldási sorrendje (`app/build.gradle.kts`):
+1. Gradle parancssori paraméter: `-PbackendBaseUrl=...`
+2. A nem verziókezelt `local.properties` fájlban megadott `backendBaseUrl=...` kulcs (ajánlott fizikai telefonnál saját LAN IP-hez!)
+3. Alapértelmezett cím: `http://10.0.2.2:8000/` (Android Emulátor host gép)
 
-2. Fordítsd az Android alkalmazást a megfelelő `backendBaseUrl` Gradle paraméterrel:
+### Példa parancsok (`fishing_lake_android` mappából)
 
-   **Android Emulátorhoz** (a host gép `localhost`-ja az emulátorból `10.0.2.2`):
-   ```powershell
-   .\gradlew.bat assembleDebug "-PbackendBaseUrl=http://10.0.2.2:8000/"
-   ```
+**Emulátorhoz (alapértelmezett `http://10.0.2.2:8000/`):**
+```powershell
+.\gradlew.bat assembleDebug
+```
 
-   **Fizikai telefonhoz** (ugyanazon a Wi-Fi hálózaton, a fejlesztői gép aktuális LAN IP-címével):
-   ```powershell
-   .\gradlew.bat assembleDebug "-PbackendBaseUrl=http://192.168.1.10:8000/"
-   ```
+**Fizikai telefonhoz (parancssorból vagy `local.properties`-ben `backendBaseUrl=http://192.168.1.10:8000/`):**
+```powershell
+.\gradlew.bat assembleDebug "-PbackendBaseUrl=http://192.168.1.10:8000/"
+```
 
-   *(Ha nem adsz meg `-PbackendBaseUrl` paramétert, a `app/build.gradle.kts` fájlban megadott alapértelmezett címet használja.)*
+**Unit tesztek futtatása:**
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
 
 ### Hálózati és biztonsági tudnivalók
 - **HTTP vs. HTTPS:** A titkosítatlan HTTP forgalom (`usesCleartextTraffic="true"`) **kizárólag `debug` buildben** engedélyezett. `release` buildben (`usesCleartextTraffic="false"`) az alkalmazás megköveteli a HTTPS kapcsolatot.
-- **Tűzfal fizikai eszköznél:** Ha a telefon nem éri el a számítógépen futó backendet, engedélyezd a bejövő **TCP 8000-es portot** a Windows tűzfalban (megbízható privát hálózaton). Nyilvános Wi-Fi hálózatok gyakran tiltják az eszközök közötti közvetlen kommunikációt (*client isolation*).
+- **Tűzfal fizikai eszköznél:** Ha a telefon nem éri el a számítógépen futó backendet, engedélyezd a bejövő **TCP 8000-es portot** a Windows tűzfalban (megbízható privát hálózaton).

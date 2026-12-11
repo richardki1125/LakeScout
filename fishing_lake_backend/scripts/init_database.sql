@@ -1,11 +1,11 @@
 -- ============================================================================
--- HORGÁSZTÓ ADATBÁZIS SÉMA (JAVÍTOTT VÁLTOZAT)
+-- LAKESCOUT DATABASE SCHEMA (PostgreSQL + PostGIS)
 -- ============================================================================
 
--- 1. PostGIS Bővítmény engedélyezése
+-- 1. Enable PostGIS extension
 CREATE EXTENSION IF NOT EXISTS postgis;
 
--- 2. Felhasználók tábla
+-- 2. Users table
 CREATE TABLE users (
     user_id BIGSERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE users (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Tavak tábla (Már tartalmazza a tulajdonost és az extra mezőket is)
+-- 3. Lakes table (includes owner and extended metadata)
 CREATE TABLE lakes (
     lake_id BIGSERIAL PRIMARY KEY,
     owner_id BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
@@ -40,22 +40,22 @@ CREATE TABLE lakes (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- 4. Szolgáltatások szótár tábla
-CREATE TABLE szolgaltatasok (
+-- 4. Amenities dictionary table
+CREATE TABLE amenities (
     amenity_id SERIAL PRIMARY KEY,
     name VARCHAR(50) UNIQUE NOT NULL,
     icon_name VARCHAR(50)
 );
 
--- 5. Szolgáltatások kapcsolótábla (Tó <-> Szolgáltatás)
-CREATE TABLE szolgaltatas_kapcsolat (
+-- 5. Lake <-> Amenity join table
+CREATE TABLE lake_amenities (
     lake_id BIGINT REFERENCES lakes(lake_id) ON DELETE CASCADE,
-    amenity_id INT REFERENCES szolgaltatasok(amenity_id) ON DELETE CASCADE,
+    amenity_id INT REFERENCES amenities(amenity_id) ON DELETE CASCADE,
     PRIMARY KEY (lake_id, amenity_id)
 );
 
--- 6. Értékelések tábla
-CREATE TABLE ertekelesek (
+-- 6. Reviews table
+CREATE TABLE reviews (
     review_id BIGSERIAL PRIMARY KEY,
     lake_id BIGINT NOT NULL REFERENCES lakes(lake_id) ON DELETE CASCADE,
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -66,8 +66,8 @@ CREATE TABLE ertekelesek (
     CONSTRAINT unique_user_lake_review UNIQUE (user_id, lake_id)
 );
 
--- 7. Képek tábla
-CREATE TABLE kepek (
+-- 7. Photos table
+CREATE TABLE photos (
     photo_id BIGSERIAL PRIMARY KEY,
     lake_id BIGINT NOT NULL REFERENCES lakes(lake_id) ON DELETE CASCADE,
     user_id BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
@@ -77,27 +77,35 @@ CREATE TABLE kepek (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- 8. Kedvencek tábla
-CREATE TABLE kedvencek (
+-- 8. Favorites table
+CREATE TABLE favorites (
     user_id BIGINT REFERENCES users(user_id) ON DELETE CASCADE,
     lake_id BIGINT REFERENCES lakes(lake_id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, lake_id)
 );
 
--- 9. Víz adatok / Jelentések tábla
-CREATE TABLE viz_adatok (
+-- 9. Water quality / condition reports table
+CREATE TABLE water_reports (
     report_id BIGSERIAL PRIMARY KEY,
     lake_id BIGINT NOT NULL REFERENCES lakes(lake_id) ON DELETE CASCADE,
     user_id BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     water_temperature_c NUMERIC(4, 1),
-    water_quality_status VARCHAR(50) CHECK (water_quality_status IN ('Kiváló', 'Jó', 'Elfogadható', 'Algás', 'Fürdésre nem javasolt')),
+    water_quality_status VARCHAR(50) CHECK (
+        water_quality_status IN (
+            'Kiváló',
+            'Jó',
+            'Elfogadható',
+            'Algás',
+            'Fürdésre nem javasolt'
+        )
+    ),
     notes TEXT,
     reported_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 -- ============================================================================
--- INDEXEK (TÉRBELEK ÉS KERESÉSI OPTIMALIZÁLÁS)
+-- INDEXES (SPATIAL AND SEARCH OPTIMIZATION)
 -- ============================================================================
 CREATE INDEX idx_lakes_location ON lakes USING GIST (location);
 CREATE INDEX idx_lakes_normalized_name_id
@@ -106,9 +114,7 @@ CREATE UNIQUE INDEX idx_lakes_osm_identity
     ON lakes (osm_type, osm_id)
     WHERE osm_type IS NOT NULL AND osm_id IS NOT NULL;
 CREATE INDEX idx_lakes_boundary ON lakes USING GIST (boundary);
-CREATE INDEX idx_ertekelesek_lake_id ON ertekelesek(lake_id);
-CREATE INDEX idx_ertekelesek_user_id ON ertekelesek(user_id);
-CREATE INDEX idx_kepek_lake_id ON kepek(lake_id);
-CREATE INDEX idx_viz_adatok_lake_id ON viz_adatok(lake_id);
-
---igy kell lefuttatni vs codeban:& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d lake_db -f fishing_lake_backend/scripts/init_database.sql
+CREATE INDEX idx_reviews_lake_id ON reviews(lake_id);
+CREATE INDEX idx_reviews_user_id ON reviews(user_id);
+CREATE INDEX idx_photos_lake_id ON photos(lake_id);
+CREATE INDEX idx_water_reports_lake_id ON water_reports(lake_id);
